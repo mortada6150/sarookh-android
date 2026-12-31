@@ -1,0 +1,28 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: Build and publish
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SAROOKH_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SAROOKH_KEYSTORE: ${{ runner.temp }}/sarookh.jks
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "::error::Add the KEYSTORE_BASE64 and KEY_PASSWORD secrets first"; exit 1; }
+          grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts || { echo "::error::Tag does not match versionName"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$SAROOKH_KEYSTORE"
+          gradle :app:testDebugUnitTest :app:assembleRelease --console=plain
+          mkdir out; for f in app/build/outputs/apk/release/*.apk; do a=$(basename "$f" -release.apk); case $a in *x86_64) ;; *) cp "$f" "out/sarookh-${GITHUB_REF_NAME#v}-${a#app-}.apk";; esac; done
+          gh release create "$GITHUB_REF_NAME" out/*.apk --title "صاروخ ${GITHUB_REF_NAME#v}" --generate-notes
