@@ -66,11 +66,24 @@ class DeviceTest {
             assertTrue(f.qualities.size > 1)
             Store.add(f.url, "test clip", Choice(false, f.qualities.last().height, "mp4"))
             val id = Store.items.value[0].id
-            SystemClock.sleep(9000); shot("2-downloading")
-            val i = wait(id)
+                        val i = wait(id)
             assertEquals(i.error, Status.DONE, i.status)
             assertEquals("video/mp4", i.mime); assertTrue(size(i) > 500_000)
             shot("3-done")
+        }
+    }
+
+    @Test fun c2_bestQualityByDefault() {
+        home().use {
+            Store.add(stream, "أعلى جودة", Choice())
+            val id = Store.items.value[0].id
+            val end = SystemClock.elapsedRealtime() + 60_000
+            while (Store.get(id)!!.done < 3_000_000 && SystemClock.elapsedRealtime() < end) SystemClock.sleep(100)
+            shot("2-downloading")
+            val i = wait(id)
+            assertEquals(i.error, Status.DONE, i.status)
+            val h = android.media.MediaMetadataRetriever().run { setDataSource(App.app, android.net.Uri.parse(i.uri)); extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) }
+            assertEquals("1080", h)
         }
     }
 
@@ -85,6 +98,15 @@ class DeviceTest {
     @Test fun e_pageWithoutTool() = runBlocking {
         val h = PageSniffer.find("https://www.w3schools.com/html/html5_video.asp")
         Log.i("Sarookh", "sniffed $h"); assertNotNull(h)
+    }
+
+    @Test fun h_settings() {
+        home().use {
+            SystemClock.sleep(1500)
+            val x = App.app.resources.displayMetrics
+            ins.uiAutomation.executeShellCommand("input tap ${(x.widthPixels * .16f).toInt()} ${(x.density * 85).toInt()}").close()
+            SystemClock.sleep(2500); shot("6-settings")
+        }
     }
 
     @Test fun f_shareSheet() {

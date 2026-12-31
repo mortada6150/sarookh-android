@@ -146,7 +146,7 @@ private fun Row(i: Item) {
                 Status.ACTIVE, Status.QUEUED -> Small("وقّف") { DownloadService.stop(i.id) }
                 Status.PAUSED -> Small("كمّل") { DownloadService.resume(i.id) }
                 Status.ERROR -> Small("جرب تاني") { DownloadService.resume(i.id) }
-                Status.DONE -> Small("شغّل", onClick = open)
+                Status.DONE -> Small(if (i.mime.startsWith("video") || i.mime.startsWith("audio")) "شغّل" else "افتح", onClick = open)
             }
             Box {
                 Box(Modifier.size(36.dp, 44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "المزيد", role = Role.Button) { menu = true }, Alignment.Center) { T("⋮", 20.sp, 800, Soft) }

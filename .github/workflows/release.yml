@@ -20,7 +20,7 @@ jobs:
           SAROOKH_KEYSTORE: ${{ runner.temp }}/sarookh.jks
           GH_TOKEN: ${{ github.token }}
         run: |
-          test -n "$KEYSTORE_BASE64" || { echo "::error::Add the KEYSTORE_BASE64 and KEY_PASSWORD secrets first"; exit 1; }
+          test -n "$KEYSTORE_BASE64" || { echo "::notice::No signing secrets, so this tag is published by hand"; exit 0; }
           grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts || { echo "::error::Tag does not match versionName"; exit 1; }
           echo "$KEYSTORE_BASE64" | base64 -d > "$SAROOKH_KEYSTORE"
           gradle :app:testDebugUnitTest :app:assembleRelease --console=plain
