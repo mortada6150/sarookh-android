@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.core.content.edit
 import com.yausername.ffmpeg.FFmpeg
@@ -13,6 +14,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
@@ -35,6 +37,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 const val UA = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
 const val REPO = "mortada6150/sarookh-android"
+private const val TAG = "Sarookh"
+private const val HOUR = 3600_000L
 private const val WEEK = 7 * 24 * 3600_000L
 
 object Engine {
@@ -53,22 +57,31 @@ object Engine {
 
     suspend fun toolVersion(): String { prepare(); return YoutubeDL.versionName(App.app) ?: "" }
 
-    suspend fun updateTool() {
+    /** Replacing the tool under a running download would break it. */
+    private val gate = Mutex()
+    private var running = 0
+
+    suspend fun updateTool() = gate.withLock {
+        if (running > 0) throw SarookhError("استنى التحميلات الشغالة تخلص وبعدين حدّث")
         prepare()
         withContext(Dispatchers.IO) { YoutubeDL.updateYoutubeDL(App.app, YoutubeDL.UpdateChannel._STABLE) }
         Store.prefs.edit { putLong("toolAt", System.currentTimeMillis()) }
     }
 
     /** Sites change often, and an old tool is the usual reason a video fails. */
-    private val updating = Mutex()
-    suspend fun autoUpdate() = updating.withLock {
-        if (System.currentTimeMillis() - Store.prefs.getLong("toolAt", 0) > WEEK) runCatching { updateTool() }
+    private var triedAt = 0L
+    suspend fun autoUpdate() {
+        val now = System.currentTimeMillis()
+        if (now - Store.prefs.getLong("toolAt", 0) < WEEK || now - triedAt < HOUR) return
+        triedAt = now
+        runCatching { updateTool() }.onFailure { Log.w(TAG, "tool update", it) }
     }
 
     private suspend fun yt(args: List<Pair<String, String?>>, url: String?, id: String, onLine: (String) -> Unit = {}): String {
         prepare()
         val r = YoutubeDLRequest(listOfNotNull(url))
         args.forEach { (k, v) -> if (v == null) r.addOption(k) else r.addOption(k, v) }
+        gate.withLock { running++ } // also waits for an update that is under way
         return try {
             coroutineScope {
                 // The tool blocks its thread, so pausing means ending its process.
@@ -81,7 +94,10 @@ object Engine {
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
+            Log.w(TAG, "tool failed: ${e.message?.takeLast(1500)}")
             throw SarookhError(explain(e.message))
+        } finally {
+            withContext(NonCancellable) { gate.withLock { running-- } }
         }
     }
 
@@ -171,13 +187,12 @@ object Engine {
     private fun stage(id: String, s: String) = Store.change(id, save = false) { it.copy(stage = s) }
 
     private suspend fun tool(item: Item, dir: File): List<File> {
-        autoUpdate()
         val c = item.choice
         val args = common + scope(item.url) + listOf(
             "--newline" to null, "--continue" to null, "--no-mtime" to null, "--embed-metadata" to null,
             "-N" to "8", "--retries" to "10", "--fragment-retries" to "10",
             "--progress-template" to "download:SRK|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(info.vcodec)s",
-            "-P" to dir.path, "-o" to "%(title).100B %(playlist_index&({})|)s.%(ext)s",
+            "-P" to dir.path, "-o" to "%(title).100B%(playlist_index& {}|)s.%(ext)s",
         ) + (item.referer?.let { listOf("--referer" to it) } ?: emptyList()) + if (c.audio) listOf(
             "-f" to if (c.format == "m4a") "ba[ext=m4a]/ba/b" else "ba/b", "-x" to null, "--audio-format" to c.format, "--audio-quality" to "0",
         ) else listOf(

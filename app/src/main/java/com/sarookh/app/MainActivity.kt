@@ -195,7 +195,7 @@ fun SettingsScreen(back: () -> Unit) {
         Card("التحديثات") {
             Entry("أداة الفيديو", (if (tool.isEmpty()) "" else "النسخة ${ltr(tool)}. ") + "حدّثها لو موقع وقف فجأة") {
                 Small(if (busy == "tool") "بيحدّث" else "حدّث") {
-                    if (busy.isEmpty()) scope.launch { busy = "tool"; ctx.tell(runCatching { Engine.updateTool() }.fold({ "أداة الفيديو اتحدثت" }, { "التحديث متمش. راجع النت وجرب تاني" })); busy = "" }
+                    if (busy.isEmpty()) scope.launch { busy = "tool"; ctx.tell(runCatching { Engine.updateTool() }.fold({ "أداة الفيديو اتحدثت" }, { (it as? SarookhError)?.message ?: "التحديث متمش. راجع النت وجرب تاني" })); busy = "" }
                 }
             }
             Entry("تحديث التطبيق", "النسخة ${ltr(BuildConfig.VERSION_NAME)}") {

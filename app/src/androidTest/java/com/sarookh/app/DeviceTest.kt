@@ -62,7 +62,7 @@ class DeviceTest {
     @Test fun c_streamWithQuality() {
         home().use {
             val f = runBlocking { Engine.inspect(stream) }
-            Log.i("SRKTEST", "qualities ${f.qualities}")
+            Log.i("Sarookh", "qualities ${f.qualities}")
             assertTrue(f.qualities.size > 1)
             Store.add(f.url, "test clip", Choice(false, f.qualities.last().height, "mp4"))
             val id = Store.items.value[0].id
@@ -84,7 +84,7 @@ class DeviceTest {
 
     @Test fun e_pageWithoutTool() = runBlocking {
         val h = PageSniffer.find("https://www.w3schools.com/html/html5_video.asp")
-        Log.i("SRKTEST", "sniffed $h"); assertNotNull(h)
+        Log.i("Sarookh", "sniffed $h"); assertNotNull(h)
     }
 
     @Test fun f_shareSheet() {
@@ -96,8 +96,8 @@ class DeviceTest {
     @Test fun g_sites() {
         for (u in listOf("https://www.youtube.com/watch?v=aqz-KE-bpKQ", "https://x.com/NASA/status/1410624005669699587")) {
             val r = runCatching { runBlocking { Engine.inspect(u) } }
-            Log.i("SRKTEST", "$u -> ${r.getOrNull()?.let { "${it.title} ${it.qualities}" } ?: r.exceptionOrNull()?.message}")
+            Log.i("Sarookh", "$u -> ${r.getOrNull()?.let { "${it.title} ${it.qualities}" } ?: r.exceptionOrNull()?.message}")
         }
-        Log.i("SRKTEST", "tool ${runBlocking { Engine.toolVersion() }}")
+        Log.i("Sarookh", "tool ${runBlocking { Engine.toolVersion() }}")
     }
 }
