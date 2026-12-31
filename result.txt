@@ -1,0 +1,8 @@
+
+com.sarookh.app.DeviceTest:.........
+
+Time: 132.706
+
+OK (9 tests)
+
+
