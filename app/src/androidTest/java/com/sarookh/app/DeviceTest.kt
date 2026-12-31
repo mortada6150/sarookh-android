@@ -24,6 +24,8 @@ class DeviceTest {
     private val stream = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
 
     private fun shot(name: String) {
+        // The emulator's own launcher hangs and covers the screen with a warning.
+        ins.uiAutomation.executeShellCommand("am force-stop com.google.android.apps.nexuslauncher").close()
         SystemClock.sleep(1500)
         val dir = File(App.app.getExternalFilesDir(null), "shots").apply { mkdirs() }
         ins.uiAutomation.takeScreenshot()?.let { b -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
@@ -102,7 +104,8 @@ class DeviceTest {
 
     @Test fun h_settings() {
         home().use {
-            SystemClock.sleep(1500)
+            ins.uiAutomation.executeShellCommand("am force-stop com.google.android.apps.nexuslauncher").close()
+            SystemClock.sleep(2500)
             val x = App.app.resources.displayMetrics
             ins.uiAutomation.executeShellCommand("input tap ${(x.widthPixels * .16f).toInt()} ${(x.density * 85).toInt()}").close()
             SystemClock.sleep(2500); shot("6-settings")
